@@ -1,0 +1,43 @@
+# Lakeview Patient Portal: AWS App Platform
+
+> **Loom walkthrough:** _link coming soon_
+
+The production style platform for Lakeview Health's patient portal, built entirely in Terraform: a two AZ VPC, containers on ECS Fargate behind a load balancer, PostgreSQL on RDS in private subnets, and a database password no human ever sees. State lives in S3 with locking, the way a team would run it.
+
+## What this proves
+
+| Skill | Evidence |
+| --- | --- |
+| VPC design | Reusable [`network` module](modules/network): public and private subnets in two AZs, NAT, flow logs |
+| Network security | Security groups chained internet → ALB → app → database; nothing private has a public IP |
+| Containers | ECS Fargate service, two tasks, health checks, deployment circuit breaker with automatic rollback |
+| Databases | RDS PostgreSQL 16, encrypted, private, password managed by RDS in Secrets Manager |
+| Secrets handling | Password injected at runtime through the task definition; only the execution role can read it |
+| Terraform for teams | S3 remote state with native locking, partial backend config, modules, feature flags per lab |
+| Cost awareness | Single NAT in dev, smallest instance sizes, destroy after each session |
+
+## Design
+
+```
+Internet ──▶ ALB (public subnets, :80)
+               │  SG: only ALB → app :8080
+               ▼
+        ECS Fargate × 2 (private subnets, no public IP) ──▶ NAT ──▶ internet (image pulls)
+               │  SG: only app → db :5432
+               ▼
+        RDS PostgreSQL (private subnets) ◀── password in Secrets Manager
+```
+
+## Results
+
+| Test | Expected | Result |
+| --- | --- | --- |
+| Network | 4 subnets, 2 AZs, NAT, flow logs | _pending_ |
+| App reachable | Load balancer URL returns 200 | _pending_ |
+| Self healing | Stop a task, site stays up, ECS replaces it | _pending_ |
+| Database reachable from app tier | `pg_isready`: accepting connections | _pending_ |
+| Database unreachable from internet | Connection from laptop times out | _pending_ |
+
+## Run it
+
+See [LAB-GUIDE.md](LAB-GUIDE.md). Built on [aws-landing-zone](https://github.com/jasonroland-tech/aws-landing-zone); the next project, [aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc), ships the real app into this service.

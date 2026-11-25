@@ -1,0 +1,113 @@
+# Lab guide: production style app platform on AWS
+
+**Scenario:** Lakeview Health's patient portal is moving off an old server. The platform team needs a network that keeps the database unreachable from the internet, containers that heal themselves, and a database whose password no human ever sees. Everything is Terraform, with state stored safely for a team.
+
+**Three labs, 40 to 45 minutes each.**
+**Cost while running: about $0.12 an hour** (NAT gateway, load balancer, two small containers, the smallest database). **Run `terraform destroy` at the end of every session** and it stays at a few dollars total. The state bucket stays; it costs nothing to keep.
+
+📸 = screenshot for the README. Redact account IDs.
+
+## Before you start
+
+- [ ] **[aws-landing-zone](https://github.com/jasonroland-tech/aws-landing-zone) finished.** You deploy into the `lakeview-dev` account with your Okta admin profile:
+```bash
+aws sso login --profile lakeview-dev
+export AWS_PROFILE=lakeview-dev
+aws sts get-caller-identity          # Account should be the DEV account, not management
+```
+- [ ] Terraform 1.10+ and AWS CLI v2 (installed in the landing zone lab).
+- [ ] Clone this repo into your labs folder.
+
+## Lab 1: Remote state and the network (40 min)
+
+**1. Create the state bucket (once per account).**
+```bash
+cd bootstrap
+terraform init && terraform apply
+```
+*Why:* Terraform's state file is the source of truth. On a laptop it can be lost or edited by two people at once. In S3 with versioning, every version is recoverable, and Terraform's lock file stops two applies at the same time.
+
+**2. Connect the dev environment to it.**
+```bash
+cd ../envs/dev
+terraform init -backend-config="bucket=lakeview-tfstate-$(aws sts get-caller-identity --query Account --output text)"
+```
+
+**3. Build the network only.** Both feature switches in `variables.tf` default to `false`, so this apply creates just the network and security groups.
+```bash
+terraform plan
+terraform apply
+```
+📸 VPC console > your VPC > **Resource map**: 2 public subnets, 2 private subnets, 1 NAT gateway, route tables.
+
+**What you built and why:**
+| Piece | Why |
+| --- | --- |
+| `10.20.0.0/16`, two AZs | Room to grow; two availability zones so one data center failure doesn't take the app down |
+| Public subnets | Only the load balancer and NAT live here |
+| Private subnets | Containers and the database. No public IPs, unreachable from the internet |
+| NAT gateway | Private resources can reach out (pull images, patches) but nothing can reach in |
+| Security groups chained | Internet → load balancer → app → database. Each tier only trusts the one in front of it |
+| Flow logs (rejected traffic) | Evidence for security investigations |
+
+**4. Check the lock.** In the S3 console, open the state bucket > `app-platform/`. You'll see `dev.tfstate`. Run `terraform plan` and refresh: a `.tflock` file appears while Terraform runs and disappears after.
+
+Stopping here today? `terraform destroy` (the NAT gateway bills by the hour).
+
+## Lab 2: Containers behind a load balancer (40 min)
+
+**5. Turn on the app.** Create `envs/dev/terraform.tfvars`:
+```hcl
+deploy_app = true
+```
+```bash
+terraform apply
+```
+**6. Open it.** `terraform output app_url` > open in a browser. The nginx welcome page is a placeholder; the CI/CD project ships the real portal into this same service. 📸
+
+**7. Prove it heals itself.** In a second terminal, hit the site every second:
+```bash
+while true; do curl -s -o /dev/null -w "%{http_code}\n" $(terraform output -raw app_url); sleep 1; done
+```
+Then ECS console > cluster `lakeview-dev` > service `patient-portal` > Tasks > select one task > **Stop**. The loop keeps printing `200`: the load balancer sends traffic to the healthy task while ECS starts a replacement. 📸 the service Events tab showing the replacement.
+*Why it matters:* this is what "highly available" means in every job posting. Nobody got paged.
+
+**8. Prove nothing is exposed.** In EC2 > Network interfaces, the task interfaces have **no public IP**. The only way in is through the load balancer, on one port.
+
+## Lab 3: Database with no human password (45 min)
+
+**9. Turn on the database.**
+```hcl
+deploy_app      = true
+deploy_database = true
+```
+```bash
+terraform apply          # RDS takes about 10 minutes
+```
+
+**10. Where's the password?** Secrets Manager > the secret named `rds!db-...` > it exists, but you never typed or saw it. The container gets it at start time through the task definition's `secrets` setting, and only the ECS execution role may read it. 📸 the task definition's environment and secrets section (values show as references, not passwords).
+
+**11. Prove the app tier can reach the database.**
+```bash
+eval "$(terraform output -raw run_db_check)"
+```
+After about a minute: CloudWatch > Log groups > `/lakeview/patient-portal` > stream `db-check/...` shows **`accepting connections`**. 📸
+
+**12. Prove nothing else can.** `terraform output db_endpoint`, then from your Mac:
+```bash
+nc -vz -w 5 <db_endpoint> 5432      # times out: private subnet, and the security group only trusts the app tier
+```
+
+**13. Clean up and push.**
+```bash
+terraform destroy
+terraform fmt -recursive && git add . && git commit -m "App platform built and tested" && git push
+```
+Projects 3 and 5 recreate this stack with one `terraform apply` when you need it.
+
+## Interview talking points
+
+- **"Why Fargate and not EC2?"** No servers to patch, and each task gets its own network interface and security group.
+- **"Why one NAT gateway?"** Cost, in dev. Production uses one per AZ (`single_nat_gateway = false`).
+- **"Where's HTTPS?"** It needs a domain and an ACM certificate on the listener. Left out to keep the lab free of a domain purchase; it's the first production change.
+- **"What would you change for production?"** Multi AZ RDS, deletion protection, final snapshots, HTTPS, WAF on the load balancer, two NAT gateways.
