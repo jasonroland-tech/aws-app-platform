@@ -128,8 +128,8 @@ cd bootstrap && terraform apply && terraform output
 | `DEPLOY_APP`, `DEPLOY_DATABASE` | `true`, `true` (these replace your local terraform.tfvars) |
 | `NIGHTLY_TEARDOWN` | `true` to destroy dev every night at 11 PM Central |
 
-**16. Change infrastructure the team way.** Branch, then in `envs/dev/variables.tf` change `desired_count` default from `2` to `3`. Push and open a PR. The pipeline posts the plan as a comment: **1 to change**. 📸 the PR comment.
-*Note:* `desired_count` is ignored after creation (CI/CD owns it), so the plan may say no changes. That's a good interview story about who owns which setting. Try changing the log retention in `app.tf` from 14 to 30 instead to see a real change.
+**16. Change infrastructure the team way.** Branch, then in `envs/dev/app.tf` change the app log group's `retention_in_days` from `14` to `30`. Push and open a PR. The pipeline posts the plan as a comment: **1 to change**. 📸 the PR comment.
+*Why not change desired_count?* Terraform ignores it after creation because the CI/CD pipeline and scaling own it. Knowing which tool owns which setting is a good interview story.
 
 **17. Merge and approve.** The apply job waits for your approval, then plans again and applies that exact plan. 📸 the approval and the green run.
 
