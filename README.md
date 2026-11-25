@@ -14,7 +14,8 @@ The production style platform for Lakeview Health's patient portal, built entire
 | Databases | RDS PostgreSQL 16, encrypted, private, password managed by RDS in Secrets Manager |
 | Secrets handling | Password injected at runtime through the task definition; only the execution role can read it |
 | Terraform for teams | S3 remote state with native locking, partial backend config, modules, feature flags per lab |
-| Cost awareness | Single NAT in dev, smallest instance sizes, destroy after each session |
+| Cost awareness | Single NAT in dev, smallest instance sizes, nightly automatic teardown |
+| Infrastructure pipeline | PR plan with a read only OIDC role posted as a comment; approved apply with a scoped role ([`terraform-pipeline.yml`](.github/workflows/terraform-pipeline.yml), [`pipeline-roles.tf`](bootstrap/pipeline-roles.tf)) |
 
 ## Design
 
@@ -37,6 +38,7 @@ Internet ──▶ ALB (public subnets, :80)
 | Self healing | Stop a task, site stays up, ECS replaces it | _pending_ |
 | Database reachable from app tier | `pg_isready`: accepting connections | _pending_ |
 | Database unreachable from internet | Connection from laptop times out | _pending_ |
+| Pipeline | PR shows plan; merge + approval applies; nightly teardown and on demand rebuild | _pending_ |
 
 ## Run it
 

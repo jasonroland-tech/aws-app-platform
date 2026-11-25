@@ -105,8 +105,41 @@ terraform fmt -recursive && git add . && git commit -m "App platform built and t
 ```
 Projects 3 and 5 recreate this stack with one `terraform apply` when you need it.
 
+## Lab 4 (capstone): infrastructure through a pipeline (45 min)
+
+**Do this after [aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc)** (it creates the GitHub OIDC provider this reuses).
+
+Until now you ran Terraform from your laptop. On a real team, nobody does: a pull request shows the plan, a reviewer approves, and the pipeline applies. Your laptop never holds production credentials.
+
+**14. Create the pipeline roles.**
+```bash
+cd bootstrap && terraform apply && terraform output
+```
+| Role | Who can use it | Can do |
+| --- | --- | --- |
+| `github-terraform-plan-app-platform` | Any pull request in this repo | Read everything, write only the state lock. It can't change anything |
+| `github-terraform-apply-app-platform` | Jobs in the `dev` environment (your approval) or `dev-teardown` | Build VPCs, ECS, RDS; IAM limited to `lakeview-dev-*` roles, so it can't give itself more power |
+
+**15. Configure the repo.** Settings > Environments: `dev` (required reviewer: you, branch `main` only) and `dev-teardown` (no reviewer, branch `main` only). Settings > Variables > Actions:
+| Variable | Value |
+| --- | --- |
+| `TF_PLAN_ROLE_ARN`, `TF_APPLY_ROLE_ARN` | from `terraform output` |
+| `TF_STATE_BUCKET` | `lakeview-tfstate-<dev account id>` |
+| `DEPLOY_APP`, `DEPLOY_DATABASE` | `true`, `true` (these replace your local terraform.tfvars) |
+| `NIGHTLY_TEARDOWN` | `true` to destroy dev every night at 11 PM Central |
+
+**16. Change infrastructure the team way.** Branch, then in `envs/dev/variables.tf` change `desired_count` default from `2` to `3`. Push and open a PR. The pipeline posts the plan as a comment: **1 to change**. 📸 the PR comment.
+*Note:* `desired_count` is ignored after creation (CI/CD owns it), so the plan may say no changes. That's a good interview story about who owns which setting. Try changing the log retention in `app.tf` from 14 to 30 instead to see a real change.
+
+**17. Merge and approve.** The apply job waits for your approval, then plans again and applies that exact plan. 📸 the approval and the green run.
+
+**18. Rebuild on demand.** With `NIGHTLY_TEARDOWN = true`, dev disappears every night and costs nothing. To bring it back, Actions > terraform-pipeline > **Run workflow** on main > approve. The whole platform rebuilds from code in about 15 minutes.
+If you also run [aws-observability-dr](https://github.com/jasonroland-tech/aws-observability-dr), destroy it before teardown nights; it reads the platform's resources.
+
 ## Interview talking points
 
+- **"How does infrastructure change in your setup?"** Pull request → plan posted with a read only role → review → approval → apply with a scoped role through OIDC. No laptop credentials, no keys, every change in Git history.
+- **"How do you control dev costs?"** Dev tears itself down every night and rebuilds from code on demand.
 - **"Why Fargate and not EC2?"** No servers to patch, and each task gets its own network interface and security group.
 - **"Why one NAT gateway?"** Cost, in dev. Production uses one per AZ (`single_nat_gateway = false`).
 - **"Where's HTTPS?"** It needs a domain and an ACM certificate on the listener. Left out to keep the lab free of a domain purchase; it's the first production change.

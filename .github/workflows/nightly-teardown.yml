@@ -1,0 +1,36 @@
+name: nightly-teardown
+# Dev doesn't need to run overnight. Tear it down at 11 PM Central; rebuild with the pipeline when needed.
+# This is the cost control most teams forget, automated.
+on:
+  schedule:
+    - cron: "0 5 * * *" # 05:00 UTC = 11 PM Central (10 PM during daylight time)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-dev
+  cancel-in-progress: false
+
+jobs:
+  teardown:
+    if: vars.NIGHTLY_TEARDOWN == 'true'
+    runs-on: ubuntu-latest
+    environment: dev-teardown # no approval needed; still the only environment this role trusts besides dev
+    defaults:
+      run:
+        working-directory: envs/dev
+    env:
+      TF_VAR_deploy_app: ${{ vars.DEPLOY_APP }}
+      TF_VAR_deploy_database: ${{ vars.DEPLOY_DATABASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.TF_APPLY_ROLE_ARN }}
+          aws-region: us-east-2
+      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+      - run: terraform destroy -input=false -auto-approve -lock-timeout=5m
