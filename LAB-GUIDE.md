@@ -16,7 +16,6 @@ export AWS_PROFILE=lakeview-dev
 aws sts get-caller-identity          # Account should be the DEV account, not management
 ```
 - [ ] Terraform 1.10+ and AWS CLI v2 (installed in the landing zone lab).
-- [ ] **A domain in Route 53** in the dev account (Route 53 > Registered domains > Register, about $15 a year). Use the same one for every project. Without it the app runs over plain HTTP.
 - [ ] Clone this repo into your labs folder.
 
 ## Lab 1: Remote state and the network (40 min)
@@ -59,24 +58,24 @@ Stopping here today? `terraform destroy` (the NAT gateway bills by the hour).
 
 **5. Turn on the app.** Create `envs/dev/terraform.tfvars`:
 ```hcl
-deploy_app  = true
-domain_name = "lakeview-lab.com"   # your Route 53 domain
+deploy_app = true
 ```
+(Optional: `domain_name = "your-domain.com"` if you own a Route 53 domain. It adds HTTPS with an ACM certificate and a DNS record. Everything else works without it.)
 ```bash
 terraform apply
 ```
-**6. Open it.** `terraform output app_url` gives `https://portal.<your domain>`. You get a valid certificate (padlock), and plain `http://` redirects to HTTPS. The nginx page is a placeholder; the CI/CD project ships the real portal into this same service. 📸 the padlock.
+**6. Open it.** `terraform output app_url` > open in a browser. The nginx page is a placeholder; the CI/CD project ships the real portal into this same service. 📸
 
 **What came with the app:**
 | Piece | Why |
 | --- | --- |
-| ACM certificate, TLS 1.3 policy, HTTP → HTTPS redirect | Patient data never crosses the internet unencrypted |
+| HTTPS (only with `domain_name`) | ACM certificate, TLS 1.3 policy, HTTP → HTTPS redirect. Without a domain this is the one production step left out; say so in interviews |
 | AWS WAF with AWS managed rules and a per IP rate limit | Blocks SQL injection, known bad inputs and bad IPs before they reach the app |
 | ALB access logs to S3 (90 days) | Every request on record for investigations |
 | ECS autoscaling 2 to 6 tasks on CPU | Handles clinic morning rush without anyone watching |
 | Container Insights | Per task CPU, memory and network metrics |
 
-**6a. See WAF work.** Send an obvious SQL injection: `curl -s -o /dev/null -w "%{http_code}\n" "https://portal.<domain>/?id=1%27%20OR%20%271%27=%271"` returns **403**. WAF > Web ACLs > `lakeview-dev-portal` > Sampled requests shows it blocked. 📸
+**6a. See WAF work.** Send an obvious SQL injection: `curl -s -o /dev/null -w "%{http_code}\n" "$(terraform output -raw app_url)/?id=1%27%20OR%20%271%27=%271"` returns **403**. WAF > Web ACLs > `lakeview-dev-portal` > Sampled requests shows it blocked. 📸
 
 **7. Prove it heals itself.** In a second terminal, hit the site every second:
 ```bash
@@ -93,7 +92,6 @@ Then ECS console > cluster `lakeview-dev` > service `patient-portal` > Tasks > s
 ```hcl
 deploy_app      = true
 deploy_database = true
-domain_name     = "lakeview-lab.com"
 ```
 In production like mode it's **Multi AZ**: a standby copy in a second AZ that takes over automatically. Point in time recovery covers the last 7 days, and Performance Insights and Postgres logs are on.
 ```bash
@@ -141,7 +139,7 @@ cd bootstrap && terraform apply && terraform output
 | `TF_PLAN_ROLE_ARN`, `TF_APPLY_ROLE_ARN` | from `terraform output` |
 | `TF_STATE_BUCKET` | `lakeview-tfstate-<dev account id>` |
 | `DEPLOY_APP`, `DEPLOY_DATABASE` | `true`, `true` (these replace your local terraform.tfvars) |
-| `DOMAIN_NAME` | your Route 53 domain |
+| `DOMAIN_NAME` | leave empty unless you own a Route 53 domain |
 | `NIGHTLY_TEARDOWN` | `true` to destroy dev every night at 11 PM Central |
 
 **16. Change infrastructure the team way.** Branch, then in `envs/dev/app.tf` change the app log group's `retention_in_days` from `14` to `30`. Push and open a PR. The pipeline posts the plan as a comment: **1 to change**. 📸 the PR comment.
@@ -158,5 +156,5 @@ If you also run [aws-observability-dr](https://github.com/jasonroland-tech/aws-o
 - **"How do you control dev costs?"** Dev tears itself down every night and rebuilds from code on demand.
 - **"Why Fargate and not EC2?"** No servers to patch, and each task gets its own network interface and security group.
 - **"Why one NAT gateway?"** Cost, in dev. Production uses one per AZ (`single_nat_gateway = false`).
-- **"How is it secured at the edge?"** HTTPS only with a TLS 1.3 policy, WAF managed rules plus a rate limit, access logs, and nothing but the load balancer in public subnets.
+- **"How is it secured at the edge?"** WAF managed rules plus a rate limit, access logs, and nothing but the load balancer in public subnets. HTTPS is one variable away (ACM certificate, TLS 1.3 policy, redirect); I ran the lab without buying a domain.
 - **"What would you change for real production?"** Deletion protection and final snapshots on (off here only so dev can be torn down nightly), a separate prod account, and alerting on WAF blocks.
