@@ -1,0 +1,19 @@
+version: 2
+# Weekly pull requests to keep actions, providers, packages and base images current.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /bootstrap
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /envs/dev
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /modules/network
+    schedule:
+      interval: weekly

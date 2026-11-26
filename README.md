@@ -43,6 +43,12 @@ Internet ──▶ WAF ──▶ ALB (public subnets, HTTPS :443, ACM cert)
 | Database unreachable from internet | Connection from laptop times out | _pending_ |
 | Pipeline | PR shows plan; merge + approval applies; nightly teardown and on demand rebuild | _pending_ |
 
+## Engineering standards
+
+- **Every push:** format and validate checks, tests, and a Trivy scan for misconfigurations and committed secrets, published to the repo's Security tab.
+- **Dependabot** opens weekly pull requests to keep GitHub Actions, Terraform providers, packages and base images current.
+- **Changes go through pull requests** with a template (what and why, testing, risk and rollback, security impact) and a CODEOWNERS review.
+
 ## Run it
 
 See [LAB-GUIDE.md](LAB-GUIDE.md). Built on [aws-landing-zone](https://github.com/jasonroland-tech/aws-landing-zone); the next project, [aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc), ships the real app into this service.
