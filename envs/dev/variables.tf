@@ -41,3 +41,20 @@ variable "desired_count" {
   type    = number
   default = 2
 }
+
+variable "domain_name" {
+  description = "Route 53 hosted zone you own (registered in the Kubernetes lab, e.g. lakeview-lab.com). Empty = HTTP only."
+  type        = string
+  default     = ""
+}
+
+variable "app_subdomain" {
+  type    = string
+  default = "portal"
+}
+
+variable "production_like" {
+  description = "Multi AZ database, a NAT gateway per AZ, deletion protection off (lab). Set false to save money."
+  type        = bool
+  default     = true
+}

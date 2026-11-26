@@ -10,6 +10,8 @@ The production style platform for Lakeview Health's patient portal, built entire
 | --- | --- |
 | VPC design | Reusable [`network` module](modules/network): public and private subnets in two AZs, NAT, flow logs |
 | Network security | Security groups chained internet → ALB → app → database; nothing private has a public IP |
+| Edge security | HTTPS on a real domain (ACM, TLS 1.3, HTTP redirect), AWS WAF managed rules and rate limiting, ALB access logs ([`https.tf`](envs/dev/https.tf), [`waf.tf`](envs/dev/waf.tf)) |
+| Resilience | Multi AZ RDS with 7 day point in time recovery, NAT per AZ, ECS autoscaling 2 to 6 tasks ([`scaling.tf`](envs/dev/scaling.tf)) |
 | Containers | ECS Fargate service, two tasks, health checks, deployment circuit breaker with automatic rollback |
 | Databases | RDS PostgreSQL 16, encrypted, private, password managed by RDS in Secrets Manager |
 | Secrets handling | Password injected at runtime through the task definition; only the execution role can read it |
@@ -20,7 +22,7 @@ The production style platform for Lakeview Health's patient portal, built entire
 ## Design
 
 ```
-Internet ──▶ ALB (public subnets, :80)
+Internet ──▶ WAF ──▶ ALB (public subnets, HTTPS :443, ACM cert)
                │  SG: only ALB → app :8080
                ▼
         ECS Fargate × 2 (private subnets, no public IP) ──▶ NAT ──▶ internet (image pulls)
@@ -34,7 +36,8 @@ Internet ──▶ ALB (public subnets, :80)
 | Test | Expected | Result |
 | --- | --- | --- |
 | Network | 4 subnets, 2 AZs, NAT, flow logs | _pending_ |
-| App reachable | Load balancer URL returns 200 | _pending_ |
+| App reachable | `https://portal.<domain>` with a valid certificate; HTTP redirects | _pending_ |
+| WAF | SQL injection attempt returns 403 and shows in sampled requests | _pending_ |
 | Self healing | Stop a task, site stays up, ECS replaces it | _pending_ |
 | Database reachable from app tier | `pg_isready`: accepting connections | _pending_ |
 | Database unreachable from internet | Connection from laptop times out | _pending_ |

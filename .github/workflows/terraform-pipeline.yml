@@ -23,6 +23,7 @@ env:
   TF_IN_AUTOMATION: "true"
   TF_VAR_deploy_app: ${{ vars.DEPLOY_APP }}
   TF_VAR_deploy_database: ${{ vars.DEPLOY_DATABASE }}
+  TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
 
 defaults:
   run:

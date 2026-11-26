@@ -2,7 +2,7 @@ module "network" {
   source             = "../../modules/network"
   name               = var.name
   cidr_block         = "10.20.0.0/16"
-  single_nat_gateway = true
+  single_nat_gateway = !var.production_like # one NAT per AZ when production like
 }
 
 # ---------- Security groups: each tier only accepts traffic from the tier in front of it ----------
@@ -18,7 +18,17 @@ resource "aws_vpc_security_group_ingress_rule" "alb_http" {
   from_port         = 80
   to_port           = 80
   ip_protocol       = "tcp"
-  description       = "HTTP from anywhere (HTTPS needs a domain and certificate, see README)"
+  description       = "HTTP from anywhere (redirected to HTTPS when a domain is set)"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "alb_https" {
+  count             = local.https ? 1 : 0
+  security_group_id = aws_security_group.alb.id
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
+  description       = "HTTPS from anywhere"
 }
 
 resource "aws_vpc_security_group_egress_rule" "alb_to_app" {

@@ -24,11 +24,15 @@ resource "aws_db_instance" "this" {
   vpc_security_group_ids = [aws_security_group.db.id]
   publicly_accessible    = false
 
-  backup_retention_period    = 1
-  auto_minor_version_upgrade = true
+  backup_retention_period         = 7 # point in time recovery to any second in the last 7 days
+  auto_minor_version_upgrade      = true
+  performance_insights_enabled    = true
+  enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]
+  copy_tags_to_snapshot           = true
 
-  # Lab settings. Production: multi_az = true, deletion_protection = true, keep a final snapshot.
-  multi_az            = false
+  # A standby in a second AZ with automatic failover when production like.
+  # Deletion protection and a final snapshot stay off only so the lab can be torn down nightly.
+  multi_az            = var.production_like
   deletion_protection = false
   skip_final_snapshot = true
 }

@@ -1,5 +1,5 @@
 output "app_url" {
-  value = var.deploy_app ? "http://${aws_lb.app[0].dns_name}" : "set deploy_app = true"
+  value = !var.deploy_app ? "set deploy_app = true" : (local.https ? "https://${local.app_hostname}" : "http://${aws_lb.app[0].dns_name}")
 }
 
 output "cluster_name" {
