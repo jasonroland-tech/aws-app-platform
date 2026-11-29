@@ -27,7 +27,7 @@ jobs:
       TF_VAR_deploy_database: ${{ vars.DEPLOY_DATABASE }}
       TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v3
       - uses: aws-actions/configure-aws-credentials@v4
         with:
