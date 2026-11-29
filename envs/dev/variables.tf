@@ -14,13 +14,13 @@ variable "name" {
 }
 
 variable "deploy_app" {
-  description = "Lab 2: load balancer and ECS service."
+  description = "Part 2: load balancer and ECS service."
   type        = bool
   default     = false
 }
 
 variable "deploy_database" {
-  description = "Lab 3: RDS PostgreSQL."
+  description = "Part 3: RDS PostgreSQL."
   type        = bool
   default     = false
 }

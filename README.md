@@ -2,6 +2,8 @@
 
 > **Loom walkthrough:** _link coming soon_
 
+**AWS Lab 2 of the Lakeview Health cloud engineering series.**
+
 The production style platform for Lakeview Health's patient portal, built entirely in Terraform: a two AZ VPC, containers on ECS Fargate behind a load balancer, PostgreSQL on RDS in private subnets, and a database password no human ever sees. State lives in S3 with locking, the way a team would run it.
 
 ## What this proves
@@ -46,9 +48,26 @@ Internet ──▶ WAF ──▶ ALB (public subnets; HTTPS when a domain is set
 ## Engineering standards
 
 - **Every push:** format and validate checks, tests, and a Trivy scan for misconfigurations and committed secrets, published to the repo's Security tab.
-- **Dependabot** opens weekly pull requests to keep GitHub Actions, Terraform providers, packages and base images current.
+- **Dependabot** opens grouped monthly pull requests to keep GitHub Actions, Terraform providers, packages and base images current.
 - **Changes go through pull requests** with a template (what and why, testing, risk and rollback, security impact) and a CODEOWNERS review.
 
 ## Run it
 
 See [LAB-GUIDE.md](LAB-GUIDE.md). Built on [aws-landing-zone](https://github.com/jasonroland-tech/aws-landing-zone); the next project, [aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc), ships the real app into this service.
+
+---
+
+## Lakeview Health cloud engineering series
+
+| # | Project | Focus |
+| --- | --- | --- |
+| 1 | [aws-landing-zone](https://github.com/jasonroland-tech/aws-landing-zone) | Organizations, SCPs, org CloudTrail, Okta sign in |
+| 2 | **aws-app-platform** (this repo) | VPC, ECS Fargate, ALB with WAF, Multi AZ RDS |
+| 3 | [aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc) | GitHub Actions to ECS with OIDC, no stored keys |
+| 4 | [docker-kubernetes-lab](https://github.com/jasonroland-tech/docker-kubernetes-lab) | Docker, Kubernetes, Helm, then EKS |
+| 5 | [aws-ssm-linux-ops](https://github.com/jasonroland-tech/aws-ssm-linux-ops) | Linux and Windows fleet ops with Systems Manager |
+| 6 | [aws-observability-dr](https://github.com/jasonroland-tech/aws-observability-dr) | Alarms, dashboards, backups and restore testing |
+| 7 | [aws-security-automation](https://github.com/jasonroland-tech/aws-security-automation) | GuardDuty, Security Hub, Config, auto remediation |
+| 8 | [aws-cloud-migration](https://github.com/jasonroland-tech/aws-cloud-migration) | Rehost an Azure VM with Application Migration Service |
+
+Identity and access management labs: see the [identity lab series](https://github.com/jasonroland-tech/active-directory-lab#lakeview-health-identity-lab-series).

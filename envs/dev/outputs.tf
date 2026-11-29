@@ -14,7 +14,7 @@ output "db_secret_arn" {
   value = var.deploy_database ? aws_db_instance.this[0].master_user_secret[0].secret_arn : null
 }
 
-# Copy and run this after Lab 3's apply to prove the app tier can reach the database.
+# Copy and run this after Part 3's apply to prove the app tier can reach the database.
 output "run_db_check" {
   value = var.deploy_database ? join(" ", [
     "aws ecs run-task --cluster ${aws_ecs_cluster.this.name}",

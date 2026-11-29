@@ -3,7 +3,7 @@
 **Scenario:** Lakeview Health's patient portal is moving off an old server. The platform team needs a network that keeps the database unreachable from the internet, containers that heal themselves, and a database whose password no human ever sees. Everything is Terraform, with state stored safely for a team.
 
 **Three labs, 40 to 45 minutes each.**
-**Cost while running: about $0.30 an hour** in production like mode (two NAT gateways, a Multi AZ database, load balancer, WAF, two containers). **Run `terraform destroy` at the end of every session**, or turn on the nightly teardown in Lab 4. The state bucket stays; it costs nothing to keep.
+**Cost while running: about $0.30 an hour** in production like mode (two NAT gateways, a Multi AZ database, load balancer, WAF, two containers). **Run `terraform destroy` at the end of every session**, or turn on the nightly teardown in Part 4. The state bucket stays; it costs nothing to keep.
 
 📸 = screenshot for the README. Redact account IDs.
 
@@ -18,7 +18,7 @@ aws sts get-caller-identity          # Account should be the DEV account, not ma
 - [ ] Terraform 1.10+ and AWS CLI v2 (installed in the landing zone lab).
 - [ ] Clone this repo into your labs folder.
 
-## Lab 1: Remote state and the network (40 min)
+## Part 1: Remote state and the network (40 min)
 
 **1. Create the state bucket (once per account).**
 ```bash
@@ -54,7 +54,7 @@ terraform apply
 
 Stopping here today? `terraform destroy` (the NAT gateway bills by the hour).
 
-## Lab 2: Containers behind a load balancer (40 min)
+## Part 2: Containers behind a load balancer (40 min)
 
 **5. Turn on the app.** Create `envs/dev/terraform.tfvars`:
 ```hcl
@@ -86,7 +86,7 @@ Then ECS console > cluster `lakeview-dev` > service `patient-portal` > Tasks > s
 
 **8. Prove nothing is exposed.** In EC2 > Network interfaces, the task interfaces have **no public IP**. The only way in is through the load balancer, on one port.
 
-## Lab 3: Database with no human password (45 min)
+## Part 3: Database with no human password (45 min)
 
 **9. Turn on the database.**
 ```hcl
@@ -118,7 +118,7 @@ terraform fmt -recursive && git add . && git commit -m "App platform built and t
 ```
 Projects 3 and 5 recreate this stack with one `terraform apply` when you need it.
 
-## Lab 4 (capstone): infrastructure through a pipeline (45 min)
+## Part 4 (capstone): infrastructure through a pipeline (45 min)
 
 **Do this after [aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc)** (it creates the GitHub OIDC provider this reuses).
 
