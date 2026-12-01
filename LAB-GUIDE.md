@@ -100,6 +100,12 @@ terraform apply          # RDS takes about 10 minutes
 
 **10. Where's the password?** Secrets Manager > the secret named `rds!db-...` > it exists, but you never typed or saw it. The container gets it at start time through the task definition's `secrets` setting, and only the ECS execution role may read it. 📸 the task definition's environment and secrets section (values show as references, not passwords).
 
+**10b. Roll the app onto the new task definition.** The service ignores task definition changes on purpose (deployments belong to the pipeline in aws-cicd-oidc), so the running containers are still on the old revision without the database settings. Deploy it the way a pipeline would:
+```bash
+aws ecs update-service --cluster lakeview-dev --service patient-portal --task-definition patient-portal --force-new-deployment --query "service.taskDefinition" --output text
+```
+ECS starts the new tasks, waits for the load balancer to mark them healthy, then drains the old ones: no downtime, and the circuit breaker rolls back if the new version fails. 📸 the Deployments tab showing Success.
+
 **11. Prove the app tier can reach the database.**
 ```bash
 eval "$(terraform output -raw run_db_check)"
@@ -108,8 +114,10 @@ After about a minute: CloudWatch > Log groups > `/lakeview/patient-portal` > str
 
 **12. Prove nothing else can.** `terraform output db_endpoint`, then from your Mac:
 ```bash
-nc -vz -w 5 <db_endpoint> 5432      # times out: private subnet, and the security group only trusts the app tier
+nc -vz -G 5 <db_endpoint> 5432      # Mac: -G is the connect timeout (on Linux use -w 5). Times out
+host <db_endpoint>                  # answers with a 10.20.x.x private address
 ```
+The name resolves to a private IP inside the VPC, so the internet has no route to it, and the security group only trusts the app tier anyway. 📸
 
 **13. Clean up and push.**
 ```bash
