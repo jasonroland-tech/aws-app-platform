@@ -1,6 +1,6 @@
 # Lakeview Patient Portal: AWS App Platform
 
-> **Loom walkthrough:** _link coming soon_ · **Status:** Parts 1 to 3 built and tested; Part 4 (pipeline) follows aws-cicd-oidc
+> **Loom walkthrough:** _link coming soon_ · **Status:** built and tested
 
 **AWS Lab 2 of the Lakeview Health cloud engineering series.**
 
@@ -18,8 +18,8 @@ The production style platform for Lakeview Health's patient portal, built entire
 | Databases | RDS PostgreSQL 16, encrypted, private, password managed by RDS in Secrets Manager |
 | Secrets handling | Password injected at runtime through the task definition; only the execution role can read it |
 | Terraform for teams | S3 remote state with native locking, partial backend config, modules, feature flags per lab |
-| Cost awareness | Single NAT in dev, smallest instance sizes, nightly automatic teardown |
-| Infrastructure pipeline | PR plan with a read only OIDC role posted as a comment; approved apply with a scoped role ([`terraform-pipeline.yml`](.github/workflows/terraform-pipeline.yml), [`pipeline-roles.tf`](bootstrap/pipeline-roles.tf)) |
+| Cost awareness | Feature switches, smallest instance sizes, destroy every session; `production_like = false` for one NAT and a single AZ database |
+| Infrastructure pipeline (run in AWS Lab 3) | PR plan with a read only OIDC role posted as a comment; approved apply with a scoped role ([`terraform-pipeline.yml`](.github/workflows/terraform-pipeline.yml), [`pipeline-roles.tf`](bootstrap/pipeline-roles.tf)) |
 
 ## Design
 
@@ -43,7 +43,7 @@ Internet ──▶ WAF ──▶ ALB (public subnets; HTTPS when a domain is set
 | Self healing | Stop a task, site stays up, ECS replaces it | ✅ Every request returned 200; replacement healthy in about a minute |
 | Database reachable from app tier | `pg_isready`: accepting connections | ✅ accepting connections, after a zero downtime rolling deploy to the new task definition |
 | Database unreachable from internet | Connection from laptop times out | ✅ Times out; the endpoint resolves to a 10.20.x.x private address |
-| Pipeline | PR shows plan; merge + approval applies; nightly teardown and on demand rebuild | _pending_ |
+| Pipeline | PR shows plan; merge + approval applies; nightly teardown | Run in [aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc) Part 4, after OIDC exists |
 
 ## Screenshots
 

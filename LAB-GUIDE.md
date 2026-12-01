@@ -2,8 +2,8 @@
 
 **Scenario:** Lakeview Health's patient portal is moving off an old server. The platform team needs a network that keeps the database unreachable from the internet, containers that heal themselves, and a database whose password no human ever sees. Everything is Terraform, with state stored safely for a team.
 
-**Three labs, 40 to 45 minutes each.**
-**Cost while running: about $0.30 an hour** in production like mode (two NAT gateways, a Multi AZ database, load balancer, WAF, two containers). **Run `terraform destroy` at the end of every session**, or turn on the nightly teardown in Part 4. The state bucket stays; it costs nothing to keep.
+**Three parts, 40 to 45 minutes each.**
+**Cost while running: about $0.30 an hour** in production like mode (two NAT gateways, a Multi AZ database, load balancer, WAF, two containers). **Run `terraform destroy` at the end of every session.** (AWS Lab 3 later moves this stack onto a pipeline that tears dev down every night.) The state bucket stays; it costs nothing to keep.
 
 📸 = screenshot for the README. Redact account IDs.
 
@@ -100,7 +100,7 @@ terraform apply          # RDS takes about 10 minutes
 
 **10. Where's the password?** Secrets Manager > the secret named `rds!db-...` > it exists, but you never typed or saw it. The container gets it at start time through the task definition's `secrets` setting, and only the ECS execution role may read it. 📸 the task definition's environment and secrets section (values show as references, not passwords).
 
-**10b. Roll the app onto the new task definition.** The service ignores task definition changes on purpose (deployments belong to the pipeline in aws-cicd-oidc), so the running containers are still on the old revision without the database settings. Deploy it the way a pipeline would:
+**10b. Roll the app onto the new task definition.** The service ignores task definition changes on purpose (deployments belong to the pipeline in AWS Lab 3), so the running containers are still on the old revision without the database settings. Deploy it the way a pipeline would:
 ```bash
 aws ecs update-service --cluster lakeview-dev --service patient-portal --task-definition patient-portal --force-new-deployment --query "service.taskDefinition" --output text
 ```
@@ -124,45 +124,16 @@ The name resolves to a private IP inside the VPC, so the internet has no route t
 terraform destroy
 terraform fmt -recursive && git add . && git commit -m "App platform built and tested" && git push
 ```
-Projects 3 and 5 recreate this stack with one `terraform apply` when you need it.
+AWS Labs 3 and 6 recreate this stack with one `terraform apply` when you need it.
 
-## Part 4 (capstone): infrastructure through a pipeline (45 min)
+## What's next
 
-**Do this after [aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc)** (it creates the GitHub OIDC provider this reuses).
-
-Until now you ran Terraform from your laptop. On a real team, nobody does: a pull request shows the plan, a reviewer approves, and the pipeline applies. Your laptop never holds production credentials.
-
-**14. Create the pipeline roles.**
-```bash
-cd bootstrap && terraform apply -var enable_pipeline_roles=true && terraform output
-```
-| Role | Who can use it | Can do |
-| --- | --- | --- |
-| `github-terraform-plan-app-platform` | Any pull request in this repo | Read everything, write only the state lock. It can't change anything |
-| `github-terraform-apply-app-platform` | Jobs in the `dev` environment (your approval) or `dev-teardown` | Build VPCs, ECS, RDS; IAM limited to `lakeview-dev-*` roles, so it can't give itself more power |
-
-**15. Configure the repo.** Settings > Environments: `dev` (required reviewer: you, branch `main` only) and `dev-teardown` (no reviewer, branch `main` only). Settings > Variables > Actions:
-| Variable | Value |
-| --- | --- |
-| `TF_PLAN_ROLE_ARN`, `TF_APPLY_ROLE_ARN` | from `terraform output` |
-| `TF_STATE_BUCKET` | `lakeview-tfstate-<dev account id>` |
-| `DEPLOY_APP`, `DEPLOY_DATABASE` | `true`, `true` (these replace your local terraform.tfvars) |
-| `DOMAIN_NAME` | leave empty unless you own a Route 53 domain |
-| `NIGHTLY_TEARDOWN` | `true` to destroy dev every night at 11 PM Central |
-
-**16. Change infrastructure the team way.** Branch, then in `envs/dev/app.tf` change the app log group's `retention_in_days` from `14` to `30`. Push and open a PR. The pipeline posts the plan as a comment: **1 to change**. 📸 the PR comment.
-*Why not change desired_count?* Terraform ignores it after creation because the CI/CD pipeline and scaling own it. Knowing which tool owns which setting is a good interview story.
-
-**17. Merge and approve.** The apply job waits for your approval, then plans again and applies that exact plan. 📸 the approval and the green run.
-
-**18. Rebuild on demand.** With `NIGHTLY_TEARDOWN = true`, dev disappears every night and costs nothing. To bring it back, Actions > terraform-pipeline > **Run workflow** on main > approve. The whole platform rebuilds from code in about 15 minutes.
-If you also run [aws-observability-dr](https://github.com/jasonroland-tech/aws-observability-dr), destroy it before teardown nights; it reads the platform's resources.
+[aws-cicd-oidc](https://github.com/jasonroland-tech/aws-cicd-oidc) (AWS Lab 3) ships the real portal into this service with GitHub Actions and no stored keys. Its Part 4 then runs this repo's Terraform through a pipeline: pull request plans, approved applies and a nightly teardown, using the workflows and `bootstrap/pipeline-roles.tf` already in this repo.
 
 ## Interview talking points
 
-- **"How does infrastructure change in your setup?"** Pull request → plan posted with a read only role → review → approval → apply with a scoped role through OIDC. No laptop credentials, no keys, every change in Git history.
-- **"How do you control dev costs?"** Dev tears itself down every night and rebuilds from code on demand.
+- **"How do you control dev costs?"** Feature switches build only what a session needs, and everything is destroyed at the end; AWS Lab 3 automates that with a nightly teardown.
 - **"Why Fargate and not EC2?"** No servers to patch, and each task gets its own network interface and security group.
-- **"Why one NAT gateway?"** Cost, in dev. Production uses one per AZ (`single_nat_gateway = false`).
+- **"Why a NAT gateway per AZ?"** So losing one AZ doesn't cut the other off from the internet. That's the production design; `production_like = false` drops dev to one NAT and a single AZ database to save money (AWS Lab 6, Part 4).
 - **"How is it secured at the edge?"** WAF managed rules plus a rate limit, access logs, and nothing but the load balancer in public subnets. HTTPS is one variable away (ACM certificate, TLS 1.3 policy, redirect); I ran the lab without buying a domain.
 - **"What would you change for real production?"** Deletion protection and final snapshots on (off here only so dev can be torn down nightly), a separate prod account, and alerting on WAF blocks.

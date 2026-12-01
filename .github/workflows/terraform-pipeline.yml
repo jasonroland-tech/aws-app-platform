@@ -24,6 +24,7 @@ env:
   TF_VAR_deploy_app: ${{ vars.DEPLOY_APP }}
   TF_VAR_deploy_database: ${{ vars.DEPLOY_DATABASE }}
   TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+  TF_VAR_production_like: ${{ vars.PRODUCTION_LIKE || 'true' }}
 
 defaults:
   run:
