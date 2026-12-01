@@ -126,7 +126,7 @@ Until now you ran Terraform from your laptop. On a real team, nobody does: a pul
 
 **14. Create the pipeline roles.**
 ```bash
-cd bootstrap && terraform apply && terraform output
+cd bootstrap && terraform apply -var enable_pipeline_roles=true && terraform output
 ```
 | Role | Who can use it | Can do |
 | --- | --- | --- |
