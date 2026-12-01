@@ -38,7 +38,7 @@ terraform init -backend-config="bucket=lakeview-tfstate-$(aws sts get-caller-ide
 terraform plan
 terraform apply
 ```
-📸 VPC console > your VPC > **Resource map**: 2 public subnets, 2 private subnets, 1 NAT gateway, route tables.
+📸 VPC console > your VPC > **Resource map**: 2 public subnets, 2 private subnets, 2 NAT gateways (one per AZ; 1 if you set `production_like = false` to save money), route tables.
 
 **What you built and why:**
 | Piece | Why |
