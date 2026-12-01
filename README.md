@@ -1,6 +1,6 @@
 # Lakeview Patient Portal: AWS App Platform
 
-> **Loom walkthrough:** _link coming soon_
+> **Loom walkthrough:** _link coming soon_ · **Status:** Parts 1 to 3 built and tested; Part 4 (pipeline) follows aws-cicd-oidc
 
 **AWS Lab 2 of the Lakeview Health cloud engineering series.**
 
@@ -37,13 +37,38 @@ Internet ──▶ WAF ──▶ ALB (public subnets; HTTPS when a domain is set
 
 | Test | Expected | Result |
 | --- | --- | --- |
-| Network | 4 subnets, 2 AZs, NAT, flow logs | _pending_ |
-| App reachable | Load balancer URL returns 200 | _pending_ |
-| WAF | SQL injection attempt returns 403 and shows in sampled requests | _pending_ |
-| Self healing | Stop a task, site stays up, ECS replaces it | _pending_ |
-| Database reachable from app tier | `pg_isready`: accepting connections | _pending_ |
-| Database unreachable from internet | Connection from laptop times out | _pending_ |
+| Network | 4 subnets, 2 AZs, NAT, flow logs | ✅ 2 public and 2 private subnets, a NAT gateway per AZ; state in S3 with a lock file during runs |
+| App reachable | Load balancer URL returns 200 | ✅ 200 through the ALB; tasks have private IPs only |
+| WAF | SQL injection attempt returns 403 and shows in sampled requests | ✅ 403, blocked by `AWSManagedRulesSQLiRuleSet` |
+| Self healing | Stop a task, site stays up, ECS replaces it | ✅ Every request returned 200; replacement healthy in about a minute |
+| Database reachable from app tier | `pg_isready`: accepting connections | ✅ accepting connections, after a zero downtime rolling deploy to the new task definition |
+| Database unreachable from internet | Connection from laptop times out | ✅ Times out; the endpoint resolves to a 10.20.x.x private address |
 | Pipeline | PR shows plan; merge + approval applies; nightly teardown and on demand rebuild | _pending_ |
+
+## Screenshots
+
+Redacted: account, resource and secret IDs, and the source IP.
+
+| # | Shows |
+| --- | --- |
+| 01 | Remote state bucket created |
+| 02, 03 | VPC resource map, network applied |
+| 04, 04a | State lock file while Terraform runs, gone after |
+| 05, 06 | App layer applied, portal through the load balancer |
+| 06a, 06b | WAF blocks SQL injection: 403 in the terminal, BLOCK in sampled requests |
+| 07 to 07c | A task stopped, ECS replaces it, no failed requests |
+| 08 to 08b | Multi AZ PostgreSQL available, private, password in Secrets Manager |
+| 09 | Task definition holds a secret reference, not a password |
+| 10 to 10b | Rolling deployment to the new task definition |
+| 11, 12 | Database reachable from the app tier, unreachable from the internet |
+| 13 | Everything destroyed at the end of the session |
+
+## What I learned
+
+- **Feature switches with `count`.** One codebase builds the network, then the app, then the database, by flipping `deploy_app` and `deploy_database` in `terraform.tfvars`. Each resource's `count` line names the switch it follows.
+- **Terraform builds, the pipeline deploys.** The ECS service ignores task definition changes, so adding the database created revision 2 without touching the running app. Rolling it out was a separate, zero downtime deployment, the job the CI/CD pipeline takes over next.
+- **Mac `nc` needs `-G` for a connect timeout.** `-w` alone waits forever on an unreachable private address.
+- **Multi AZ costs time:** about 16 minutes to create, so the database lives behind its own switch.
 
 ## Engineering standards
 
